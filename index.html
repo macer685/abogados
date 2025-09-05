@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Subir PDF a Webhook</title>
+    
+    <style>
+        :root {
+            --primary-color: #4A90E2;
+            --secondary-color: #50E3C2;
+            --text-color: #333;
+            --light-text-color: #666;
+            --background-color: #f0f2f5;
+            --card-background: #fff;
+            --border-color: #e0e0e0;
+            --shadow-light: 0 4px 15px rgba(0, 0, 0, 0.08);
+            --shadow-medium: 0 6px 20px rgba(0, 0, 0, 0.12);
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: var(--background-color);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .card-container {
+            width: 100%;
+            max-width: 550px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .card {
+            background-color: var(--card-background);
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: var(--shadow-medium);
+            width: 100%;
+            text-align: center;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: var(--shadow-light);
+        }
+
+        h1 {
+            margin-top: 0;
+            color: var(--primary-color);
+            font-size: 2.2em;
+            font-weight: 700;
+            margin-bottom: 15px;
+        }
+
+        .description {
+            color: var(--light-text-color);
+            font-size: 1.05em;
+            margin-bottom: 30px;
+        }
+
+        .form-group {
+            margin-bottom: 25px;
+        }
+
+        .file-label {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: #f7f7f7;
+            border: 2px dashed var(--border-color);
+            padding: 15px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1em;
+            color: var(--light-text-color);
+            transition: all 0.3s ease;
+        }
+
+        .file-label:hover {
+            border-color: var(--primary-color);
+            background-color: #eef7ff;
+        }
+
+        #file-name {
+            flex-grow: 1;
+            text-align: left;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            padding-right: 15px;
+            color: var(--text-color);
+        }
+
+        .browse-button {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 10px 18px;
+            border-radius: 6px;
+            font-weight: 600;
+            transition: background-color 0.3s ease;
+        }
+
+        .browse-button:hover {
+            background-color: #3a7bd2;
+        }
+
+        .progress-container {
+            width: 100%;
+            background-color: var(--border-color);
+            border-radius: 5px;
+            height: 10px;
+            margin-bottom: 25px;
+            overflow: hidden;
+            position: relative;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .progress-container.visible {
+            opacity: 1;
+        }
+
+        .progress-bar {
+            height: 100%;
+            width: 0%;
+            background-color: var(--secondary-color);
+            border-radius: 5px;
+            transition: width 0.3s ease;
+        }
+
+        .progress-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 0.8em;
+            color: var(--text-color);
+            font-weight: 600;
+            display: none;
+        }
+
+        .progress-container.visible .progress-text {
+            display: block;
+        }
+
+        button {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1.1em;
+            font-weight: 600;
+            transition: background-color 0.3s ease, transform 0.2s ease;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+        }
+
+        button:hover:not(:disabled) {
+            background-color: #3a7bd2;
+            transform: translateY(-2px);
+        }
+
+        button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+
+        .status-message {
+            margin-top: 20px;
+            font-weight: 600;
+            min-height: 20px;
+            text-align: center;
+        }
+
+        .status-message.success {
+            color: var(--secondary-color);
+        }
+
+        .status-message.error {
+            color: #d9534f;
+        }
+
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+            display: block;
+        }
+
+        .spinner.hidden {
+            display: none;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="card-container">
+        <div class="card">
+            <h1>Subir Documento PDF</h1>
+            <p class="description">Selecciona un archivo PDF desde tu equipo para enviarlo al webhook de procesamiento.</p>
+
+            <form id="uploadForm">
+                <div class="form-group">
+                    <label for="pdfFile" class="file-label">
+                        <span id="file-name">Ningún archivo seleccionado</span>
+                        <span class="browse-button">Selecciona PDF-WORD-ECXEL-TEXTO</span>
+                    </label>
+                    <input type="file" id="pdfFile" name="file" accept=".pdf, .doc, .docx, .xls, .xlsx, .txt" hidden>
+                </div>
+
+                <div class="progress-container hidden">
+                    <div class="progress-bar" id="progressBar"></div>
+                    <span class="progress-text" id="progressText">0%</span>
+                </div>
+
+                <button type="submit" id="submitBtn">
+                    <span class="button-text">Enviar Documento</span>
+                    <span class="spinner hidden"></span>
+                </button>
+            </form>
+            <div id="status" class="status-message"></div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const form = document.getElementById('uploadForm');
+            const pdfFile = document.getElementById('pdfFile');
+            const fileNameSpan = document.getElementById('file-name');
+            const statusDiv = document.getElementById('status');
+            const submitBtn = document.getElementById('submitBtn');
+            const buttonText = submitBtn.querySelector('.button-text');
+            const spinner = submitBtn.querySelector('.spinner');
+            const progressBarContainer = document.querySelector('.progress-container');
+            const progressBar = document.getElementById('progressBar');
+            const progressText = document.getElementById('progressText');
+
+            pdfFile.addEventListener('change', () => {
+                if (pdfFile.files.length > 0) {
+                    fileNameSpan.textContent = pdfFile.files[0].name;
+                    statusDiv.textContent = '';
+                } else {
+                    fileNameSpan.textContent = 'Ningún archivo seleccionado';
+                }
+            });
+
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+
+                if (pdfFile.files.length === 0) {
+                    statusDiv.textContent = 'Por favor, selecciona un archivo PDF.';
+                    statusDiv.className = 'status-message error';
+                    return;
+                }
+
+                submitBtn.disabled = true;
+                buttonText.textContent = 'Enviando...';
+                spinner.classList.remove('hidden');
+                statusDiv.textContent = '';
+                progressBarContainer.classList.add('visible');
+
+                const file = pdfFile.files[0];
+                const formData = new FormData();
+                formData.append('file', file);
+
+                const webhookUrl = 'https://n.clixbot.com/webhook/entrada-doc';
+
+                try {
+                    const response = await fetch(webhookUrl, {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    if (response.ok) {
+                        statusDiv.textContent = '¡Archivo enviado con éxito!';
+                        statusDiv.className = 'status-message success';
+                    } else {
+                        statusDiv.textContent = `Error al enviar el archivo. Código: ${response.status}`;
+                        statusDiv.className = 'status-message error';
+                    }
+                } catch (error) {
+                    statusDiv.textContent = `Error de red: ${error.message}`;
+                    statusDiv.className = 'status-message error';
+                } finally {
+                    submitBtn.disabled = false;
+                    buttonText.textContent = 'Enviar Documento';
+                    spinner.classList.add('hidden');
+                    progressBarContainer.classList.remove('visible');
+                    progressBar.style.width = '0%';
+                    progressText.textContent = '0%';
+                }
+            });
+        });
+    </script>
+
+</body>
+</html>
